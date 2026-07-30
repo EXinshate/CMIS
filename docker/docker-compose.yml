@@ -1,0 +1,71 @@
+services:
+  # 1. MySQL 数据库
+  cmis-mysql:
+    image: mysql:8.0.33
+    container_name: cmis-mysql
+    restart: always
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: cmis
+      TZ: Asia/Shanghai
+    ports:
+      - "3306:3306"
+    volumes:
+      - ./mysql/conf:/etc/mysql/conf.d
+      - ./mysql/data:/var/lib/mysql
+      - ./mysql/init:/docker-entrypoint-initdb.d
+    command:
+      --default-authentication-plugin=mysql_native_password
+      --character-set-server=utf8mb4
+      --collation-server=utf8mb4_unicode_ci
+      --lower_case_table_names=1
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-uroot", "-proot"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  # 2. Redis 缓存中间件
+  cmis-redis:
+    image: redis:7.0-alpine
+    container_name: cmis-redis
+    restart: always
+    ports:
+      - "6379:6379"
+    volumes:
+      - ./redis/data:/data
+    command: redis-server --appendonly yes --requirepass root
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  # 3. MinIO 对象存储 (修改为 latest 镜像)
+  cmis-minio:
+    image: minio/minio:latest
+    container_name: cmis-minio
+    restart: always
+    ports:
+      - "9000:9000"   # API 接口端口
+      - "9001:9001"   # 控制台 Web 管理界面端口
+    environment:
+      MINIO_ROOT_USER: minioadmin
+      MINIO_ROOT_PASSWORD: minioadmin
+      TZ: Asia/Shanghai
+    volumes:
+      - ./minio/data:/data
+    command: server /data --console-address ":9001"
+
+  # 4. Nginx 反向代理与前端托管
+  cmis-nginx:
+    image: nginx:1.24-alpine
+    container_name: cmis-nginx
+    restart: always
+    ports:
+      - "80:80"
+    volumes:
+      - ./nginx/conf.d:/etc/nginx/conf.d:ro
+    depends_on:
+      - cmis-mysql
+      - cmis-redis

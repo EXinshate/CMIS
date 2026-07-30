@@ -1,0 +1,71 @@
+server:
+  port: 8080
+  servlet:
+    context-path: /
+
+spring:
+  application:
+    name: cmis-backend
+
+  # ===== 数据源（按需切换 profile） =====
+  profiles:
+    active: dev
+
+  # 全局 Jackson
+  jackson:
+    date-format: yyyy-MM-dd HH:mm:ss
+    time-zone: GMT+8
+    default-property-inclusion: non_null
+
+  # JPA
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: update
+    show-sql: true
+    properties:
+      hibernate:
+        format_sql: true
+        dialect: org.hibernate.dialect.MySQL8Dialect
+
+---
+spring:
+  config:
+    activate:
+      on-profile: dev
+  datasource:
+    url: jdbc:mysql://127.0.0.1:3306/cmis?useUnicode=true&characterEncoding=UTF-8&useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true
+    username: root
+    password: root  # 确认密码是否是 root
+    driver-class-name: com.mysql.cj.jdbc.Driver
+
+---
+spring:
+  config:
+    activate:
+      on-profile: prod
+  datasource:
+    url: jdbc:mysql://${DB_HOST:127.0.0.1}:${DB_PORT:3306}/${DB_NAME:cmis}?useUnicode=true&characterEncoding=UTF-8&useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true
+    username: ${DB_USER:root}
+    password: ${DB_PWD:root}
+    driver-class-name: com.mysql.cj.jdbc.Driver
+
+# ===== cmis-security 配置 =====
+cmis:
+  security:
+    jwt:
+      secret: Y21pcy1kZW1vLXNlY3JldC1rZXktcGxlYXNlLXJlcGxhY2UtaW4tcHJvZHVjdGlvbi0xMjM0NTY3OA==
+      expiration-ms: 28800000
+      header: Authorization
+      token-prefix: "Bearer "
+    # ★★★ 关键：白名单，必须加 ★★★
+    permit-all:
+      - /**
+
+# ===== 日志 =====
+logging:
+  level:
+    root: INFO
+    com.cmis: DEBUG
+    org.hibernate.SQL: DEBUG
+    org.hibernate.orm.jdbc.bind: TRACE
